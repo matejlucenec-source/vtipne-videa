@@ -230,6 +230,76 @@ def draw_person(cr, x, y, h, spec, t, mouth=0.0, expr='neutral', pname='stand', 
         hands[side] = wr
     return hands
 
+
+def train(cr, x, y, L, lw):
+    """generic white intercity train (no real logo), side view, x = nose"""
+    h = L * 0.075
+    cr.move_to(x, y); cr.line_to(x + L, y); cr.line_to(x + L, y - h); cr.line_to(x + h * 1.6, y - h); cr.curve_to(x + h * 0.6, y - h, x, y - h * 0.45, x, y); cr.close_path()
+    fill_ink(cr, '#f2f2f0', lw)
+    cr.rectangle(x + h * 0.9, y - h * 0.34, L - h * 0.9, h * 0.1); cr.set_source_rgba(*hx('#d62828')); cr.fill()
+    for k in range(int((L - h * 2.5) / (h * 0.9))):
+        wx = x + h * 2.3 + k * h * 0.9; cr.rectangle(wx, y - h * 0.82, h * 0.62, h * 0.32); fill_ink(cr, '#2c3e50', lw * 0.6)
+    cr.move_to(x + h * 0.25, y - h * 0.55); cr.curve_to(x + h * 0.6, y - h * 0.9, x + h * 1.1, y - h * 0.9, x + h * 1.4, y - h * 0.88); cr.line_to(x + h * 1.4, y - h * 0.55); cr.close_path(); fill_ink(cr, '#2c3e50', lw * 0.6)
+
+def board_text(cr, txt, x, y, size, col, bold=True):
+    cr.select_font_face('DejaVu Sans', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    cr.set_font_size(size); cr.move_to(x, y); cr.set_source_rgba(*hx(col)); cr.show_text(txt)
+
+def bahnhof(cr, W, H, t, opts):
+    """German station platform at a winter dusk: canopy, departure board, tracks, falling snow.
+    opts: board = [[t, 'line', '#colour', blink], ...] (last one with t <= now wins), train = [[t, x], ...] (nose x as part of W)"""
+    lw = W * 0.003; gy = opts.get('gy', 0.6)
+    sky(cr, W, H, '#16223a', '#6d6f9a', gy)
+    rs = random.Random(7)
+    for i in range(9):                                   # far city
+        bx = W * (i * 0.13 - 0.05); bh = H * rs.uniform(0.08, 0.2); bw = W * rs.uniform(0.1, 0.16)
+        cr.rectangle(bx, H * (gy - 0.07) - bh, bw, bh); cr.set_source_rgba(*hx('#2a3150')); cr.fill()
+        for _ in range(10):
+            cr.rectangle(bx + rs.uniform(0.1, 0.8) * bw, H * (gy - 0.07) - rs.uniform(0.1, 0.9) * bh, W * 0.008, H * 0.006); cr.set_source_rgba(1, 0.85, 0.5, rs.uniform(0.4, 0.9)); cr.fill()
+    cr.rectangle(0, H * (gy - 0.07), W, H * 0.04); cr.set_source_rgba(*hx('#8a8d99')); cr.fill()            # far platform
+    cr.rectangle(0, H * (gy - 0.03), W, H * 0.03); cr.set_source_rgba(*hx('#3a3530')); cr.fill()            # track bed
+    for ry in (gy - 0.022, gy - 0.008):
+        cr.move_to(0, H * ry); cr.line_to(W, H * ry); cr.set_source_rgba(0.75, 0.75, 0.78, 1); cr.set_line_width(lw * 1.3); cr.stroke()
+    tr = opts.get('train')
+    if tr:
+        past = [v for tt, v in tr if tt <= t]; nx = past[-1] if past else tr[0][1]
+        nxt = [(tt, v) for tt, v in tr if tt > t]
+        if past and nxt:
+            t0 = max(tt for tt, v in tr if tt <= t); t1, v1 = nxt[0]; u = (t - t0) / (t1 - t0); u = u * u * (3 - 2 * u); nx = nx + (v1 - nx) * u
+        train(cr, W * nx, H * (gy - 0.012), W * 2.2, lw)
+    g = cairo.LinearGradient(0, H * gy, 0, H)                                           # our platform
+    g.add_color_stop_rgba(0, *hx('#9a9ca6')); g.add_color_stop_rgba(1, *hx('#6e707c'))
+    cr.rectangle(0, H * gy, W, H * (1 - gy)); cr.set_source(g); cr.fill()
+    cr.rectangle(0, H * gy, W, H * 0.012); cr.set_source_rgba(*hx('#f1f1ee')); cr.fill()
+    cr.rectangle(0, H * (gy + 0.02), W, H * 0.008); cr.set_source_rgba(*hx('#e9c46a')); cr.fill()
+    for k in range(int(W / 40) + 1):
+        cr.move_to(k * 40, H * (gy + 0.02)); cr.line_to(k * 40, H * (gy + 0.028)); cr.set_source_rgba(0, 0, 0, 0.15); cr.set_line_width(2); cr.stroke()
+    for px in (0.04, 0.96):                                                              # canopy pillars + roof
+        cr.rectangle(W * px - W * 0.018, H * 0.12, W * 0.036, H * (gy + 0.25)); fill_ink(cr, '#3b4252', lw)
+    cr.move_to(0, H * 0.06); cr.line_to(W, H * 0.06); cr.line_to(W, H * 0.13); cr.line_to(0, H * 0.13); cr.close_path(); fill_ink(cr, '#4a5163', lw)
+    for k in range(9): cr.move_to(W * k / 8, H * 0.13); cr.line_to(W * k / 8 + W * 0.05, H * 0.06); ink(cr, lw * 0.8)
+    for lx in (0.25, 0.75):
+        ell(cr, W * lx, H * 0.14, W * 0.05, H * 0.008); fill_ink(cr, '#fff3c4', lw * 0.6)
+        g2 = cairo.RadialGradient(W * lx, H * 0.15, 0, W * lx, H * 0.15, W * 0.35); g2.add_color_stop_rgba(0, 1, 0.95, 0.75, 0.22); g2.add_color_stop_rgba(1, 1, 0.95, 0.75, 0)
+        cr.rectangle(0, 0, W, H); cr.set_source(g2); cr.fill()
+    bx, by, bw, bh = W * 0.1, H * opts.get('board_y', 0.18), W * 0.8, H * 0.1                # departure board
+    cr.move_to(W * 0.3, H * 0.13); cr.line_to(W * 0.3, by); cr.move_to(W * 0.7, H * 0.13); cr.line_to(W * 0.7, by); ink(cr, lw * 1.2)
+    cr.rectangle(bx, by, bw, bh); fill_ink(cr, '#0b2c6b', lw * 1.4)
+    board_text(cr, opts.get('time', '14:32'), bx + bw * 0.04, by + bh * 0.36, bh * 0.22, '#ffffff')
+    board_text(cr, opts.get('train_no', 'ICE 571'), bx + bw * 0.24, by + bh * 0.36, bh * 0.22, '#ffffff')
+    board_text(cr, opts.get('dest', 'München Hbf'), bx + bw * 0.04, by + bh * 0.68, bh * 0.26, '#ffffff')
+    cur = [b for b in opts.get('board', []) if b[0] <= t]
+    if cur:
+        _, line, col, blink = (cur[-1] + [False])[:4]
+        if not blink or int(t * 3) % 2 == 0:
+            cr.rectangle(bx + bw * 0.03, by + bh * 0.76, bw * 0.94, bh * 0.2); cr.set_source_rgba(*hx(col, 0.95)); cr.fill()
+            board_text(cr, line, bx + bw * 0.05, by + bh * 0.92, bh * 0.16, '#0b2c6b' if col != '#0b2c6b' else '#ffffff')
+    rs2 = random.Random(3)                                                               # falling snow
+    for _ in range(70):
+        x0, sp, r = rs2.uniform(0, W), rs2.uniform(40, 110), rs2.uniform(2, 6)
+        yy = (rs2.uniform(0, H) + t * sp) % H; xx = x0 + 18 * math.sin(t * 0.8 + x0)
+        cr.arc(xx, yy, r, 0, 2 * math.pi); cr.set_source_rgba(1, 1, 1, 0.75); cr.fill()
+
 # ------------------------------------------------------------------ backgrounds
 def sky(cr, W, H, top, bottom, horizon):
     g = cairo.LinearGradient(0, 0, 0, H * horizon); g.add_color_stop_rgba(0, *hx(top)); g.add_color_stop_rgba(1, *hx(bottom))
@@ -298,6 +368,7 @@ def car(cr, x, y, L, col, lw, siren=False, t=0.0):
 
 def bg(cr, kind, W, H, t, opts):
     lw = W * 0.003
+    if kind == 'bahnhof': return bahnhof(cr, W, H, t, opts)
     if kind == 'night':
         sky(cr, W, H, '#0d1b2a', '#2b3a55', 0.75)
         rs = random.Random(2)
